@@ -88,6 +88,69 @@ function playSound( audio ) {
   audio.play().catch( () => {} );
 }
 
+let audioCtx = null;
+
+function getAudioContext() {
+  if ( !audioCtx ) {
+    audioCtx = new ( window.AudioContext || window.webkitAudioContext )();
+  }
+  if ( audioCtx.state === 'suspended' ) {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playTone( frequency, duration, type = 'sine' ) {
+  const ac = getAudioContext();
+  const oscillator = ac.createOscillator();
+  const gain = ac.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.value = frequency;
+  gain.gain.value = 0.2;
+
+  oscillator.connect( gain );
+  gain.connect( ac.destination );
+
+  oscillator.start();
+  oscillator.stop( ac.currentTime + duration / 1000 );
+}
+
+function playSweep( startFrequency, endFrequency, duration, type = 'sine' ) {
+  const ac = getAudioContext();
+  const oscillator = ac.createOscillator();
+  const gain = ac.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime( startFrequency, ac.currentTime );
+  oscillator.frequency.linearRampToValueAtTime( endFrequency, ac.currentTime + duration / 1000 );
+  gain.gain.value = 0.2;
+
+  oscillator.connect( gain );
+  gain.connect( ac.destination );
+
+  oscillator.start();
+  oscillator.stop( ac.currentTime + duration / 1000 );
+}
+
+function playLifeLostSound() {
+  playSweep( 440, 220, 250, 'triangle' );
+}
+
+function playGameOverSound() {
+  playTone( 110, 600, 'sawtooth' );
+}
+
+function playWinSound() {
+  playTone( 523.25, 150, 'square' );
+  setTimeout( () => playTone( 659.25, 150, 'square' ), 150 );
+  setTimeout( () => playTone( 783.99, 250, 'square' ), 300 );
+}
+
+function playPauseSound() {
+  playTone( 440, 100, 'square' );
+}
+
 const keys = { left: false, right: false };
 
 window.addEventListener( 'keydown', ( e ) => {
@@ -143,7 +206,9 @@ function loseLife() {
   gameState.lives--;
   if ( gameState.lives <= 0 ) {
     gameState.status = 'gameover';
+    playGameOverSound();
   } else {
+    playLifeLostSound();
     resetBallAndPaddle();
   }
 }
@@ -160,8 +225,10 @@ function resetGame() {
 function handleActionKey() {
   if ( gameState.status === 'playing' ) {
     gameState.status = 'paused';
+    playPauseSound();
   } else if ( gameState.status === 'paused' ) {
     gameState.status = 'playing';
+    playPauseSound();
   } else {
     resetGame();
   }
@@ -180,6 +247,7 @@ function update( delta ) {
 
   if ( blocks.every( ( block ) => block.destroyed ) ) {
     gameState.status = 'win';
+    playWinSound();
   }
 }
 
