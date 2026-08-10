@@ -1,6 +1,6 @@
 # 01 - MVP jugable de Arkanoid
 
-**Estado:** Draft
+**Estado:** Aprobado
 **Depende de:** Ninguno
 **Fecha:** 2026-08-10
 
