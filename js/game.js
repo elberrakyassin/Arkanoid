@@ -40,6 +40,28 @@ for ( let row = 0; row < BLOCK_ROWS; row++ ) {
   }
 }
 
+const explosions = [];
+
+function createExplosion( block ) {
+  explosions.push( {
+    x: block.x,
+    y: block.y,
+    width: block.width,
+    height: block.height,
+    frames: EXPLOSION_FRAMES[ block.color ],
+    elapsed: 0,
+  } );
+}
+
+function updateExplosions( delta ) {
+  for ( let i = explosions.length - 1; i >= 0; i-- ) {
+    explosions[ i ].elapsed += delta;
+    if ( explosions[ i ].elapsed >= EXPLOSION_DURATION ) {
+      explosions.splice( i, 1 );
+    }
+  }
+}
+
 const SCORE_PER_BLOCK = 10;
 
 const HIGH_SCORE_KEY = 'arkanoid_highscore';
@@ -128,6 +150,7 @@ function loseLife() {
 
 function resetGame() {
   blocks.forEach( ( block ) => block.destroyed = false );
+  explosions.length = 0;
   gameState.lives = 3;
   gameState.score = 0;
   gameState.status = 'playing';
@@ -144,7 +167,7 @@ function handleActionKey() {
   }
 }
 
-function update() {
+function update( delta ) {
   if ( keys.left ) paddle.x -= paddle.speed;
   if ( keys.right ) paddle.x += paddle.speed;
   clampPaddle();
@@ -153,6 +176,7 @@ function update() {
 
   updateBall();
   updateBlocks();
+  updateExplosions( delta );
 
   if ( blocks.every( ( block ) => block.destroyed ) ) {
     gameState.status = 'win';
@@ -211,6 +235,7 @@ function updateBlocks() {
       gameState.score += SCORE_PER_BLOCK;
       updateHighScore();
       playSound( breakSound );
+      createExplosion( block );
 
       const overlapX = ball.radius - Math.abs( dx );
       const overlapY = ball.radius - Math.abs( dy );
@@ -232,6 +257,14 @@ function draw() {
     if ( !block.destroyed ) {
       drawSprite( ctx, 'block_' + block.color, block.x, block.y, block.width, block.height );
     }
+  }
+
+  for ( const explosion of explosions ) {
+    const frameIndex = Math.min(
+      Math.floor( explosion.elapsed / ( EXPLOSION_DURATION / explosion.frames.length ) ),
+      explosion.frames.length - 1
+    );
+    drawFrame( ctx, explosion.frames[ frameIndex ], explosion.x, explosion.y, explosion.width, explosion.height );
   }
 
   drawSprite( ctx, 'paddle', paddle.x, paddle.y, paddle.width, paddle.height );
@@ -283,8 +316,13 @@ function drawOverlay( title, subtitle ) {
   }
 }
 
-function loop() {
-  update();
+let lastTimestamp = null;
+
+function loop( timestamp ) {
+  const delta = lastTimestamp === null ? 0 : timestamp - lastTimestamp;
+  lastTimestamp = timestamp;
+
+  update( delta );
   draw();
   requestAnimationFrame( loop );
 }
